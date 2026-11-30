@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tulsa Kung Fu — Student Rank & Testing Readiness</title>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2">
+  <link rel="manifest" href="./manifest.json?v=2">
+  <meta name="theme-color" content="#b91c1c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Kung Fu Rank">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PapaParse for seamless client-side CSV parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter & Cinzel for subtle traditional martial arts headings -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Cinzel', 'serif'],
+          },
+          colors: {
+            dojo: {
+              charcoal: '#121417',
+              slate: '#1A1E24',
+              border: '#2B313B',
+              parchment: '#FAF8F5',
+              card: '#FFFFFF',
+              crimson: '#B91C1C',
+              crimsonDark: '#881313',
+              gold: '#D97706',
+              goldLight: '#FEF3C7',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #F4F1EA;
+      color: #18181B;
+    }
+    .dojo-header-bg {
+      background: linear-gradient(135deg, #121417 0%, #1F242D 60%, #2A1617 100%);
+    }
+    /* Custom scrollbar for clean table & modal scrolling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.04);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 0, 0, 0.35);
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); opacity: 0.5; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .animate-drawer {
+      animation: slideInRight 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-amber-200 selection:text-stone-900">
+
+  <!-- Toast Notification Banner (Replaces alert()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Martial Arts Header & CSV Dropzone Bar -->
+  <header class="dojo-header-bg text-white border-b border-amber-500/20 shadow-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Brand Identity -->
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-red-700 to-red-900 border border-amber-400/40 flex items-center justify-center shadow-lg shrink-0">
+            <!-- Traditional Hung Gar / Fist & Dragon Emblem SVG -->
+            <svg class="w-7 h-7 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" class="opacity-40" />
+              <path d="M12 3a9 9 0 0 0 0 18 4.5 4.5 0 0 1 0-9 4.5 4.5 0 0 0 0-9z" fill="currentColor" fill-opacity="0.2" />
+              <circle cx="12" cy="7.5" r="1" fill="currentColor" />
+              <circle cx="12" cy="16.5" r="1" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h1 class="font-display text-xl sm:text-2xl font-bold tracking-wide text-amber-50">
+                TULSA KUNG FU
+              </h1>
+              <span class="px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider rounded-full bg-red-900/70 text-amber-200 border border-amber-500/30">
+                Hung Gar Lineage
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-stone-300 mt-0.5 flex items-center gap-2 flex-wrap">
+              <span>Rank Progression &amp; Grading Readiness Command</span>
+              <span class="text-stone-500">&bull;</span>
+              <span id="dataset-badge" class="text-amber-300 font-medium">Nov 2026 Roster (39 Students)</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Action Controls: CSV Upload Dropzone & Export -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Interactive CSV Dropzone / Upload Trigger -->
+          <label id="csv-dropzone" for="csv-file-input"
+            class="group cursor-pointer flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-dashed border-amber-400/50 hover:border-amber-300 transition-all text-xs sm:text-sm font-medium text-amber-100">
+            <i data-lucide="upload-cloud" class="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform"></i>
+            <span>Upload Monthly CSV</span>
+            <span class="hidden sm:inline text-[11px] text-stone-400">(or drop file)</span>
+            <input id="csv-file-input" type="file" accept=".csv,text/csv" class="hidden" />
+          </label>
+
+          <!-- Clear the roster saved on this device (shown when a roster is loaded) -->
+          <button id="reset-default-btn" onclick="resetToDefaultData()"
+            class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-xs font-medium text-stone-200 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Clear saved data</span>
+          </button>
+
+          <!-- Export Filtered Roster CSV -->
+          <button onclick="exportFilteredCSV()"
+            class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs sm:text-sm shadow-md shadow-amber-950/40 transition active:scale-[0.99]">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Export Roster (<span id="export-count">39</span>)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. Top KPI Summary Cards -->
+    <section aria-label="Readiness Summary" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <!-- Total Active Students -->
+      <button onclick="quickFilterStatus('ALL')"
+        class="text-left bg-white rounded-2xl p-4 border border-stone-200/90 shadow-sm hover:shadow-md hover:border-stone-300 transition group">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-stone-500">Active Roster</span>
+          <span class="p-2 rounded-lg bg-stone-100 text-stone-700 group-hover:bg-stone-200 transition">
+            <i data-lucide="users" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-total" class="text-2xl sm:text-3xl font-extrabold text-stone-900">39</span>
+          <span class="text-xs text-stone-500">students</span>
+        </div>
+        <p class="mt-1 text-[11px] text-stone-400">Click to view all</p>
+      </button>
+
+      <!-- Test Ready (100%) -->
+      <button onclick="quickFilterStatus('READY')"
+        class="text-left bg-white rounded-2xl p-4 border border-emerald-200/90 shadow-sm hover:shadow-md hover:border-emerald-400 transition group">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Test Ready</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+            100%
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-ready" class="text-2xl sm:text-3xl font-extrabold text-emerald-700">22</span>
+          <span id="kpi-ready-pct" class="text-xs font-semibold text-emerald-600">(56%)</span>
+        </div>
+        <p class="mt-1 text-[11px] text-emerald-700/80">Eligible for grading now</p>
+      </button>
+
+      <!-- Almost Ready (75% - 99%) -->
+      <button onclick="quickFilterStatus('ALMOST')"
+        class="text-left bg-white rounded-2xl p-4 border border-amber-200/90 shadow-sm hover:shadow-md hover:border-amber-400 transition group">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-amber-700">Almost Ready</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+            75–99%
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-almost" class="text-2xl sm:text-3xl font-extrabold text-amber-600">4</span>
+          <span id="kpi-almost-pct" class="text-xs font-semibold text-amber-600">(10%)</span>
+        </div>
+        <p class="mt-1 text-[11px] text-amber-700/80">Within reach this cycle</p>
+      </button>
+
+      <!-- In Progress (<75%) -->
+      <button onclick="quickFilterStatus('PROGRESS')"
+        class="text-left bg-white rounded-2xl p-4 border border-stone-200/90 shadow-sm hover:shadow-md hover:border-red-300 transition group">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-stone-600">In Progress</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-stone-100 text-stone-700 border border-stone-200">
+            &lt;75%
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-progress" class="text-2xl sm:text-3xl font-extrabold text-stone-800">13</span>
+          <span id="kpi-progress-pct" class="text-xs font-semibold text-stone-500">(33%)</span>
+        </div>
+        <p class="mt-1 text-[11px] text-stone-500">Building mat time &amp; days</p>
+      </button>
+
+      <!-- Average School Tenure -->
+      <div class="col-span-2 sm:col-span-1 bg-gradient-to-br from-stone-900 to-stone-800 text-white rounded-2xl p-4 border border-stone-700 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-amber-300/90">Avg Tenure</span>
+          <span class="p-1.5 rounded-lg bg-white/10 text-amber-300">
+            <i data-lucide="award" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="kpi-tenure" class="text-xl sm:text-2xl font-extrabold text-white">—</span>
+        </div>
+        <p class="mt-1 text-[11px] text-stone-300">School-wide training age</p>
+      </div>
+    </section>
+
+    <!-- 2. Interactive Rank Distribution & Readiness Chart -->
+    <section class="bg-white rounded-2xl border border-stone-200/90 shadow-sm p-4 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-stone-100">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
+            <i data-lucide="bar-chart-horizontal" class="w-5 h-5 text-red-700"></i>
+            <span>Sash Progression &amp; Readiness Pipeline</span>
+          </h2>
+          <p class="text-xs text-stone-500 mt-0.5">
+            Ordered by Hung Gar curriculum rank. <span class="font-medium text-stone-700">Click any rank row</span> to filter students below.
+          </p>
+        </div>
+        <!-- Legend & Clear Rank Filter -->
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <span class="flex items-center gap-1.5 text-stone-600">
+            <span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span> Test Ready (100%)
+          </span>
+          <span class="flex items-center gap-1.5 text-stone-600">
+            <span class="w-3 h-3 rounded-sm bg-amber-400 inline-block"></span> Almost Ready (75–99%)
+          </span>
+          <span class="flex items-center gap-1.5 text-stone-600">
+            <span class="w-3 h-3 rounded-sm bg-stone-300 inline-block"></span> In Progress (&lt;75%)
+          </span>
+          <button id="clear-rank-chart-btn" onclick="selectRankFilter('ALL')"
+            class="hidden px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 font-semibold transition">
+            Clear Rank Filter &times;
+          </button>
+        </div>
+      </div>
+
+      <!-- Stacked Horizontal Bar Rows Container -->
+      <div id="rank-chart-container" class="mt-4 space-y-2.5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- 3. Multi-Faceted Filter, Search & View Toggle Bar -->
+    <section class="bg-white rounded-2xl border border-stone-200/90 shadow-sm p-4 space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+        <!-- Search Input -->
+        <div class="lg:col-span-4 relative">
+          <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="search-input" type="text" placeholder="Search student name or rank..."
+            class="w-full pl-10 pr-8 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 transition" />
+          <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 p-1">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Readiness Status Select -->
+        <div class="lg:col-span-3">
+          <select id="status-filter"
+            class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500">
+            <option value="ALL">All Readiness Statuses</option>
+            <option value="READY">Test Ready (100%)</option>
+            <option value="ALMOST">Almost Ready (75%–99%)</option>
+            <option value="PROGRESS">In Progress (&lt;75%)</option>
+          </select>
+        </div>
+
+        <!-- Sash Rank Select -->
+        <div class="lg:col-span-3">
+          <select id="rank-filter"
+            class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500">
+            <option value="ALL">All Sash Ranks</option>
+          </select>
+        </div>
+
+        <!-- View Mode Toggle (Cards vs Table) -->
+        <div class="lg:col-span-2 flex items-center justify-end gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200/80">
+          <button id="view-cards-btn" onclick="setViewMode('cards')"
+            class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white text-stone-900 shadow-sm transition">
+            <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+            <span>Cards</span>
+          </button>
+          <button id="view-table-btn" onclick="setViewMode('table')"
+            class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold text-stone-600 hover:text-stone-900 transition">
+            <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+            <span>Table</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Club / Team Filter Pills + Sort Controls -->
+      <div class="pt-2 border-t border-stone-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <!-- Club Pills -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" id="club-pills-container">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Sort Dropdown -->
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="text-xs text-stone-500 font-medium">Sort by:</span>
+          <select id="sort-select"
+            class="px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-200 text-xs font-semibold text-stone-700 focus:outline-none focus:border-amber-500">
+            <option value="score-desc">Readiness Score (High → Low)</option>
+            <option value="score-asc">Readiness Score (Low → High)</option>
+            <option value="rank-desc">Sash Rank (Highest → Lowest)</option>
+            <option value="rank-asc">Sash Rank (Lowest → Highest)</option>
+            <option value="name-asc">Last Name (A → Z)</option>
+            <option value="tenure-desc">Training Tenure (Longest First)</option>
+            <option value="tenure-asc">Newest Students (Started Most Recently)</option>
+            <option value="days-desc">Days at Rank (Most → Least)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Filter Summary & Reset -->
+    <div class="flex items-center justify-between text-xs text-stone-600 px-1">
+      <div>
+        Showing <span id="visible-count" class="font-bold text-stone-900">39</span> of <span id="total-count-label">39</span> students
+        <span id="active-filter-tags" class="ml-2 inline-flex flex-wrap gap-1.5"></span>
+      </div>
+      <button id="reset-filters-btn" onclick="resetAllFilters()"
+        class="hidden text-red-700 hover:text-red-800 font-semibold underline underline-offset-2">
+        Reset all filters
+      </button>
+    </div>
+
+    <!-- 4A. Card Grid View -->
+    <section id="cards-view" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <!-- Populated dynamically -->
+    </section>
+
+    <!-- 4B. Sortable Table View -->
+    <section id="table-view" class="hidden bg-white rounded-2xl border border-stone-200/90 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-stone-900 text-stone-200 text-[11px] uppercase tracking-wider">
+              <th class="py-3.5 px-4 font-semibold cursor-pointer hover:text-amber-300" onclick="toggleTableSort('name')">Student</th>
+              <th class="py-3.5 px-4 font-semibold cursor-pointer hover:text-amber-300" onclick="toggleTableSort('rank')">Sash Rank</th>
+              <th class="py-3.5 px-4 font-semibold cursor-pointer hover:text-amber-300" onclick="toggleTableSort('score')">Readiness</th>
+              <th class="py-3.5 px-4 font-semibold cursor-pointer hover:text-amber-300" onclick="toggleTableSort('attendance')">Classes</th>
+              <th class="py-3.5 px-4 font-semibold cursor-pointer hover:text-amber-300" onclick="toggleTableSort('days')">Days at Rank</th>
+              <th class="py-3.5 px-4 font-semibold cursor-pointer hover:text-amber-300" onclick="toggleTableSort('tenure')">Training Tenure</th>
+              <th class="py-3.5 px-4 font-semibold">Programs / Clubs</th>
+              <th class="py-3.5 px-4 font-semibold text-right">Slip</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="divide-y divide-stone-100 text-sm">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden bg-white rounded-2xl border border-stone-200 p-12 text-center">
+      <div class="w-12 h-12 rounded-full bg-stone-100 text-stone-400 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="search-x" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-base font-bold text-stone-900">No students match your current filters</h3>
+      <p class="text-xs text-stone-500 mt-1 max-w-md mx-auto">Try clearing your search query, selecting another sash rank, or resetting filters.</p>
+      <button onclick="resetAllFilters()" class="mt-4 px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-semibold hover:bg-stone-800 transition">
+        Reset Filters
+      </button>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-500 border-t border-stone-200/80 mt-8">
+    <p>Tulsa Kung Fu &bull; Student Rank &amp; Grading Analytics</p>
+    <p>Tip: Drag &amp; drop any future monthly CSV export anywhere on the page to refresh immediately.</p>
+    <p>Your roster is saved only on this device, in this browser. It is never uploaded anywhere.</p>
+  </footer>
+
+  <!-- Student Slide-Over Detail Modal / Drawer -->
+  <div id="student-modal" class="hidden fixed inset-0 z-50 overflow-hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <!-- Backdrop -->
+    <div onclick="closeStudentModal()" class="fixed inset-0 bg-stone-950/60 backdrop-blur-xs transition-opacity"></div>
+
+    <!-- Drawer Panel -->
+    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div class="w-screen max-w-lg bg-white shadow-2xl flex flex-col animate-drawer border-l border-stone-200">
+        <!-- Drawer Header -->
+        <div class="dojo-header-bg px-6 py-5 text-white flex items-start justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="modal-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
+              <span id="modal-age-badge" class="text-xs text-stone-300"></span>
+            </div>
+            <h2 id="modal-student-name" class="text-xl sm:text-2xl font-bold mt-1.5 text-white"></h2>
+            <div id="modal-sash-pill" class="mt-2 inline-flex"></div>
+          </div>
+          <button onclick="closeStudentModal()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-stone-200 transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Drawer Body -->
+        <div id="modal-body" class="flex-1 overflow-y-auto p-6 space-y-6">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Drawer Footer Actions -->
+        <div class="p-4 bg-stone-50 border-t border-stone-200 flex items-center justify-between gap-3">
+          <button onclick="copyTestingSlip()"
+            class="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-semibold transition">
+            <i data-lucide="clipboard-copy" class="w-4 h-4 text-amber-400"></i>
+            <span>Copy Testing Slip Summary</span>
+          </button>
+          <button onclick="closeStudentModal()"
+            class="px-4 py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 text-xs sm:text-sm font-semibold transition">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Drag & Drop Overlay -->
+  <div id="drag-overlay" class="hidden fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-sm border-4 border-dashed border-amber-400 flex flex-col items-center justify-center text-white pointer-events-none">
+    <div class="p-5 rounded-full bg-amber-500/20 border border-amber-400/50 mb-4">
+      <i data-lucide="file-spreadsheet" class="w-12 h-12 text-amber-300"></i>
+    </div>
+    <h3 class="text-2xl font-display font-bold text-amber-100">Drop Monthly Student CSV</h3>
+    <p class="text-sm text-stone-300 mt-1">Instantly updates Tulsa Kung Fu readiness metrics &amp; charts</p>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PRE-LOADED NOVEMBER 2026 ROSTER DATA (39 Students)
+    // =========================================================================
+    const DEFAULT_REFERENCE_DATE = new Date('2026-11-28T12:00:00');
+    const DEFAULT_DATASET_LABEL = 'No roster loaded';
+
+    const INITIAL_STUDENTS = [];  // intentionally empty: student data is loaded from your CSV in the browser only and is never stored in this file
+
+    // =========================================================================
+    // 2. APPLICATION STATE & HUNG GAR SASH METADATA
+    // =========================================================================
+    let state = {
+      students: [],
+      referenceDate: DEFAULT_REFERENCE_DATE,
+      datasetLabel: DEFAULT_DATASET_LABEL,
+      isCustomCSV: false,
+      search: '',
+      status: 'ALL',     // 'ALL' | 'READY' | 'ALMOST' | 'PROGRESS'
+      rank: 'ALL',
+      club: 'ALL',
+      sortBy: 'score-desc',
+      viewMode: 'cards', // 'cards' | 'table'
+      selectedStudentId: null
+    };
+
+    // Logical Hung Gar Kung Fu progression order & authentic sash styling
+    const SASH_CONFIG = {
+      'Basic Training':        { order: 1,  bg: '#E7E5E4', border: '#A8A29E', text: '#292524', stripeColor: '#78716C', stripes: 0 },
+      'White Sash':            { order: 2,  bg: '#FFFFFF', border: '#CBD5E1', text: '#0F172A', stripeColor: '#94A3B8', stripes: 0 },
+      'Gold Sash':             { order: 3,  bg: '#FACC15', border: '#CA8A04', text: '#422006', stripeColor: '#1C1917', stripes: 0 },
+      'Gold Sash 1 Stripe':    { order: 4,  bg: '#FACC15', border: '#CA8A04', text: '#422006', stripeColor: '#1C1917', stripes: 1 },
+      'Gold Sash 2 Stripes':   { order: 5,  bg: '#FACC15', border: '#CA8A04', text: '#422006', stripeColor: '#1C1917', stripes: 2 },
+      'Gold Sash 3 Stripes':   { order: 6,  bg: '#FACC15', border: '#CA8A04', text: '#422006', stripeColor: '#1C1917', stripes: 3 },
+      'Orange Sash':           { order: 7,  bg: '#FB923C', border: '#C2410C', text: '#431407', stripeColor: '#1C1917', stripes: 0 },
+      'Orange Sash 1 Stripe':  { order: 8,  bg: '#FB923C', border: '#C2410C', text: '#431407', stripeColor: '#1C1917', stripes: 1 },
+      'Orange Sash 2 Stripes': { order: 9,  bg: '#FB923C', border: '#C2410C', text: '#431407', stripeColor: '#1C1917', stripes: 2 },
+      'Orange Sash 3 Stripes': { order: 10, bg: '#FB923C', border: '#C2410C', text: '#431407', stripeColor: '#1C1917', stripes: 3 },
+      'Green Sash':            { order: 11, bg: '#16A34A', border: '#14532D', text: '#FFFFFF', stripeColor: '#FDE047', stripes: 0 },
+      'Green Sash 1 Stripe':   { order: 12, bg: '#16A34A', border: '#14532D', text: '#FFFFFF', stripeColor: '#FDE047', stripes: 1 },
+      'Green Sash 2 Stripes':  { order: 13, bg: '#16A34A', border: '#14532D', text: '#FFFFFF', stripeColor: '#FDE047', stripes: 2 },
+      'Green Sash 3 Stripes':  { order: 14, bg: '#16A34A', border: '#14532D', text: '#FFFFFF', stripeColor: '#FDE047', stripes: 3 },
+      'Purple Sash':           { order: 15, bg: '#7E22CE', border: '#4C1D95', text: '#FFFFFF', stripeColor: '#FDE047', stripes: 0 },
+      'Purple Sash Rank 1':    { order: 16, bg: '#7E22CE', border: '#4C1D95', text: '#FFFFFF', stripeColor: '#FDE047', stripes: 1 },
+      'Purple Sash Rank 2':    { order: 17, bg: '#7E22CE', border: '#4C1D95', text: '#FFFFFF', stripeColor: '#FDE047', stripes: 2 },
+      'Purple Sash Rank 3':    { order: 18, bg: '#7E22CE', border: '#4C1D95', text: '#FFFFFF', stripeColor: '#FDE047', stripes: 3 },
+      'Brown Sash':            { order: 19, bg: '#78350F', border: '#451A03', text: '#FEF3C7', stripeColor: '#F59E0B', stripes: 0 },
+      'Red Sash':              { order: 20, bg: '#DC2626', border: '#7F1D1D', text: '#FFFFFF', stripeColor: '#FACC15', stripes: 0 },
+      'Black Sash':            { order: 21, bg: '#18181B', border: '#D97706', text: '#FDE68A', stripeColor: '#D97706', stripes: 0 }
+    };
+
+    // Known multi-word clubs in Tulsa Kung Fu CSV exports so concatenated club strings parse cleanly
+    const KNOWN_CLUBS = [
+      'Intermediate Kung Fu',
+      'Advanced Kung Fu',
+      'Beginner Kung Fu',
+      'San Shou (San Da) Sparring Club',
+      'San Shou (San Da)',
+      'Sparring Club',
+      'Lion Dance Team',
+      'Ten Tigers Team',
+      'Demo Team',
+      'Leadership',
+      'Tai Chi'
+    ];
+
+    function getSashMeta(rankName) {
+      const clean = (rankName || 'Unknown').trim();
+      if (SASH_CONFIG[clean]) return SASH_CONFIG[clean];
+
+      // Dynamic fallback for any future ranks in uploaded CSVs
+      const lower = clean.toLowerCase();
+      let order = 50;
+      let bg = '#64748B', border = '#334155', text = '#FFFFFF', stripeColor = '#FACC15';
+      if (lower.includes('basic')) { order = 1; bg = '#E7E5E4'; border = '#A8A29E'; text = '#292524'; }
+      else if (lower.includes('white')) { order = 2; bg = '#FFFFFF'; border = '#CBD5E1'; text = '#0F172A'; }
+      else if (lower.includes('gold') || lower.includes('yellow')) { order = 3; bg = '#FACC15'; border = '#CA8A04'; text = '#422006'; stripeColor = '#1C1917'; }
+      else if (lower.includes('orange')) { order = 7; bg = '#FB923C'; border = '#C2410C'; text = '#431407'; stripeColor = '#1C1917'; }
+      else if (lower.includes('green')) { order = 11; bg = '#16A34A'; border = '#14532D'; text = '#FFFFFF'; }
+      else if (lower.includes('purple')) { order = 15; bg = '#7E22CE'; border = '#4C1D95'; text = '#FFFFFF'; }
+      else if (lower.includes('brown')) { order = 19; bg = '#78350F'; border = '#451A03'; text = '#FEF3C7'; }
+      else if (lower.includes('red')) { order = 20; bg = '#DC2626'; border = '#7F1D1D'; text = '#FFFFFF'; }
+      else if (lower.includes('black')) { order = 21; bg = '#18181B'; border = '#D97706'; text = '#FDE68A'; }
+
+      const stripeMatch = lower.match(/(\d+)\s*(stripe|rank)/);
+      const stripes = stripeMatch ? parseInt(stripeMatch[1], 10) : 0;
+      return { order: order + stripes * 0.1, bg, border, text, stripeColor, stripes };
+    }
+
+    function parseClubsString(rawClubs) {
+      if (!rawClubs || typeof rawClubs !== 'string') return [];
+      let remaining = rawClubs.trim();
+      if (!remaining) return [];
+
+      const found = [];
+      // Match longest known club phrases first
+      const sortedKnown = [...KNOWN_CLUBS].sort((a, b) => b.length - a.length);
+      for (const club of sortedKnown) {
+        if (remaining.includes(club)) {
+          // Normalize Sparring Club / San Shou variants cleanly while preserving exact filterability
+          if (club === 'San Shou (San Da)' && found.includes('San Shou (San Da) Sparring Club')) continue;
+          if (club === 'Sparring Club' && found.includes('San Shou (San Da) Sparring Club')) continue;
+          found.push(club);
+          remaining = remaining.replace(club, ' ').trim();
+        }
+      }
+      if (remaining.length > 1) {
+        found.push(remaining);
+      }
+      return found;
+    }
+
+    // =========================================================================
+    // 3. DATA NORMALIZATION & TENURE CALCULATIONS
+    // =========================================================================
+    function normalizeStudent(raw, idx, refDate) {
+      const first = (raw['First'] || '').trim();
+      const last = (raw['Last'] || '').trim();
+      const fullName = `${first} ${last}`.trim() || `Student #${idx + 1}`;
+      const rank = (raw['Rank'] || 'Basic Training').trim();
+
+      const totalAttendance = parseFloat(raw['Total Attendance']) || 0;
+      const attendanceReq = parseFloat(raw['Attendance Required']) || 0;
+      const daysAtRank = parseFloat(raw['Days At Rank']) || 0;
+      const daysReqRaw = raw['Days Required'];
+      const daysReq = (daysReqRaw === '' || daysReqRaw === null || daysReqRaw === undefined) ? 0 : (parseFloat(daysReqRaw) || 0);
+
+      // Handle spelling variant "Elegibility Score" or "Eligibility Score"
+      const rawScore = raw['Elegibility Score'] !== undefined ? raw['Elegibility Score'] : raw['Eligibility Score'];
+      let score = parseFloat(rawScore);
+      if (isNaN(score)) score = 0;
+
+      // Status bucket
+      let statusBucket = 'PROGRESS';
+      if (score >= 99.99) statusBucket = 'READY';
+      else if (score >= 75.0) statusBucket = 'ALMOST';
+
+      // Gaps
+      const classesNeeded = Math.max(0, Math.ceil(attendanceReq - totalAttendance));
+      const daysNeeded = daysReq > 0 ? Math.max(0, Math.ceil(daysReq - daysAtRank)) : 0;
+
+      // Tenure from Joined On relative to refDate
+      const joinedOn = (raw['Joined On'] || '').trim();
+      let tenureMonths = null;
+      let tenureFormatted = 'Date N/A';
+      if (joinedOn) {
+        const jDate = new Date(joinedOn + 'T12:00:00');
+        if (!isNaN(jDate.getTime())) {
+          const diffMs = Math.max(0, refDate - jDate);
+          const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+          tenureMonths = Math.max(0, Math.round(totalDays / 30.4375));
+          const yrs = Math.floor(tenureMonths / 12);
+          const mos = tenureMonths % 12;
+          if (yrs > 0 && mos > 0) tenureFormatted = `${yrs}y ${mos}m`;
+          else if (yrs > 0) tenureFormatted = `${yrs} yr${yrs > 1 ? 's' : ''}`;
+          else tenureFormatted = `${mos} mo${mos !== 1 ? 's' : ''}`;
+        }
+      }
+
+      // Age from DOB
+      const dob = (raw['DOB'] || '').trim();
+      let age = null;
+      if (dob) {
+        const bDate = new Date(dob + 'T12:00:00');
+        if (!isNaN(bDate.getTime())) {
+          age = Math.floor((refDate - bDate) / (1000 * 60 * 60 * 24 * 365.25));
+        }
+      }
+
+      const clubsList = parseClubsString(raw['Clubs'] || '');
+      const sashMeta = getSashMeta(rank);
+
+      return {
+        id: `stu-${idx}-${first}-${last}`.replace(/\s+/g, '-').toLowerCase(),
+        first,
+        last,
+        fullName,
+        dob,
+        age,
+        joinedOn,
+        tenureMonths,
+        tenureFormatted,
+        rank,
+        sashMeta,
+        totalAttendance,
+        attendanceReq,
+        classesNeeded,
+        daysAtRank,
+        daysReq,
+        daysNeeded,
+        score,
+        statusBucket,
+        lastGradingDate: (raw['Last Grading Date'] || '').trim(),
+        clubsRaw: (raw['Clubs'] || '').trim(),
+        clubsList
+      };
+    }
+
+    function loadStudentsDataset(rawArray, label, refDate, isCustom = false) {
+      state.referenceDate = refDate;
+      state.datasetLabel = label;
+      state.isCustomCSV = isCustom;
+      state.students = rawArray
+        .filter(row => (row['First'] || row['Last'] || row['Rank']))
+        .map((row, idx) => normalizeStudent(row, idx, refDate));
+
+      document.getElementById('dataset-badge').textContent = `${label} (${state.students.length} Students)`;
+      const resetBtn = document.getElementById('reset-default-btn');
+      if (isCustom) {
+        resetBtn.classList.remove('hidden');
+        resetBtn.classList.add('flex');
+      } else {
+        resetBtn.classList.add('hidden');
+        resetBtn.classList.remove('flex');
+      }
+
+      populateFilterDropdowns();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 4. UI RENDERING: KPIs, SASH CHART, FILTERS, CARDS & TABLE
+    // =========================================================================
+    function renderSashBadgeHTML(rank, size = 'sm') {
+      const meta = getSashMeta(rank);
+      let stripesHTML = '';
+      if (meta.stripes > 0) {
+        stripesHTML = `<span class="inline-flex items-center gap-0.5 ml-1.5">`;
+        for (let i = 0; i < meta.stripes; i++) {
+          stripesHTML += `<span class="w-1 h-3 rounded-xs inline-block" style="background-color: ${meta.stripeColor};"></span>`;
+        }
+        stripesHTML += `</span>`;
+      }
+
+      const padding = size === 'lg' ? 'px-3 py-1 text-xs' : 'px-2.5 py-0.5 text-[11px]';
+      return `
+        <span class="inline-flex items-center font-bold rounded-full border shadow-2xs ${padding}"
+              style="background-color: ${meta.bg}; border-color: ${meta.border}; color: ${meta.text};">
+          <span>${escapeHTML(rank)}</span>
+          ${stripesHTML}
+        </span>
+      `;
+    }
+
+    function renderKPIs() {
+      const all = state.students;
+      const total = all.length;
+      const ready = all.filter(s => s.statusBucket === 'READY').length;
+      const almost = all.filter(s => s.statusBucket === 'ALMOST').length;
+      const progress = all.filter(s => s.statusBucket === 'PROGRESS').length;
+
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-ready').textContent = ready;
+      document.getElementById('kpi-ready-pct').textContent = total ? `(${Math.round((ready / total) * 100)}%)` : '(0%)';
+      document.getElementById('kpi-almost').textContent = almost;
+      document.getElementById('kpi-almost-pct').textContent = total ? `(${Math.round((almost / total) * 100)}%)` : '(0%)';
+      document.getElementById('kpi-progress').textContent = progress;
+      document.getElementById('kpi-progress-pct').textContent = total ? `(${Math.round((progress / total) * 100)}%)` : '(0%)';
+
+      // Average School Tenure
+      const validTenures = all.filter(s => s.tenureMonths !== null).map(s => s.tenureMonths);
+      if (validTenures.length > 0) {
+        const avgMonths = Math.round(validTenures.reduce((a, b) => a + b, 0) / validTenures.length);
+        const yrs = Math.floor(avgMonths / 12);
+        const mos = avgMonths % 12;
+        document.getElementById('kpi-tenure').textContent = yrs > 0 ? `${yrs} yrs, ${mos} mos` : `${mos} mos`;
+      } else {
+        document.getElementById('kpi-tenure').textContent = 'N/A';
+      }
+    }
+
+    function renderRankChart() {
+      const container = document.getElementById('rank-chart-container');
+      const clearBtn = document.getElementById('clear-rank-chart-btn');
+
+      if (state.rank !== 'ALL') {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+
+      // Group by Rank ordered by Hung Gar sash progression
+      const groupsMap = new Map();
+      for (const s of state.students) {
+        if (!groupsMap.has(s.rank)) {
+          groupsMap.set(s.rank, {
+            rank: s.rank,
+            order: s.sashMeta.order,
+            ready: 0,
+            almost: 0,
+            progress: 0,
+            total: 0
+          });
+        }
+        const g = groupsMap.get(s.rank);
+        g.total++;
+        if (s.statusBucket === 'READY') g.ready++;
+        else if (s.statusBucket === 'ALMOST') g.almost++;
+        else g.progress++;
+      }
+
+      const groups = Array.from(groupsMap.values()).sort((a, b) => a.order - b.order);
+      const maxCount = Math.max(1, ...groups.map(g => g.total));
+
+      container.innerHTML = groups.map(g => {
+        const isSelected = state.rank === g.rank;
+        const readyW = (g.ready / maxCount) * 100;
+        const almostW = (g.almost / maxCount) * 100;
+        const progW = (g.progress / maxCount) * 100;
+
+        return `
+          <button onclick="selectRankFilter('${escapeAttr(g.rank)}')"
+            class="w-full text-left group flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 p-2 rounded-xl transition ${isSelected ? 'bg-amber-50 ring-2 ring-amber-500/70' : 'hover:bg-stone-50'}">
+            <div class="sm:w-52 shrink-0 flex items-center justify-between sm:justify-start gap-2">
+              ${renderSashBadgeHTML(g.rank)}
+              <span class="sm:hidden text-xs font-bold text-stone-600">${g.total}</span>
+            </div>
+            <div class="flex-1 flex items-center gap-3">
+              <div class="flex-1 h-6 bg-stone-100 rounded-lg overflow-hidden flex items-stretch p-0.5 gap-0.5">
+                ${g.ready > 0 ? `<div style="width: ${readyW}%" class="bg-emerald-500 rounded-l-md transition-all duration-300 flex items-center justify-center text-[11px] font-bold text-white" title="${g.ready} Test Ready">${g.ready}</div>` : ''}
+                ${g.almost > 0 ? `<div style="width: ${almostW}%" class="bg-amber-400 transition-all duration-300 flex items-center justify-center text-[11px] font-bold text-amber-950" title="${g.almost} Almost Ready">${g.almost}</div>` : ''}
+                ${g.progress > 0 ? `<div style="width: ${progW}%" class="bg-stone-300 rounded-r-md transition-all duration-300 flex items-center justify-center text-[11px] font-bold text-stone-700" title="${g.progress} In Progress">${g.progress}</div>` : ''}
+              </div>
+              <span class="hidden sm:inline-block w-14 text-right text-xs font-bold text-stone-700">
+                ${g.total} <span class="font-normal text-stone-400">stu</span>
+              </span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function populateFilterDropdowns() {
+      // Ranks dropdown
+      const rankSelect = document.getElementById('rank-filter');
+      const uniqueRanks = Array.from(new Set(state.students.map(s => s.rank)))
+        .sort((a, b) => getSashMeta(a).order - getSashMeta(b).order);
+
+      rankSelect.innerHTML = `<option value="ALL">All Sash Ranks (${uniqueRanks.length})</option>` +
+        uniqueRanks.map(r => `<option value="${escapeAttr(r)}">${escapeHTML(r)}</option>`).join('');
+      rankSelect.value = uniqueRanks.includes(state.rank) ? state.rank : 'ALL';
+
+      // Clubs pills
+      const clubCounts = new Map();
+      for (const s of state.students) {
+        for (const c of s.clubsList) {
+          clubCounts.set(c, (clubCounts.get(c) || 0) + 1);
+        }
+      }
+      const sortedClubs = Array.from(clubCounts.entries()).sort((a, b) => b[1] - a[1]);
+      const clubContainer = document.getElementById('club-pills-container');
+
+      const allActive = state.club === 'ALL';
+      let pillsHTML = `
+        <button onclick="selectClubFilter('ALL')"
+          class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${allActive ? 'bg-stone-900 text-white shadow-xs' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'}">
+          All Teams &amp; Clubs
+        </button>
+      `;
+
+      pillsHTML += sortedClubs.map(([club, count]) => {
+        const active = state.club === club;
+        return `
+          <button onclick="selectClubFilter('${escapeAttr(club)}')"
+            class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 ${active ? 'bg-red-800 text-amber-100 shadow-xs' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'}">
+            <span>${escapeHTML(club)}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] ${active ? 'bg-red-950/60 text-amber-200' : 'bg-white text-stone-500'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+
+      clubContainer.innerHTML = pillsHTML;
+    }
+
+    function getFilteredAndSortedStudents() {
+      const q = state.search.toLowerCase().trim();
+
+      const filtered = state.students.filter(s => {
+        if (state.status !== 'ALL' && s.statusBucket !== state.status) return false;
+        if (state.rank !== 'ALL' && s.rank !== state.rank) return false;
+        if (state.club !== 'ALL' && !s.clubsList.includes(state.club)) return false;
+        if (q) {
+          const hay = `${s.fullName} ${s.rank} ${s.clubsRaw}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        switch (state.sortBy) {
+          case 'score-desc':
+            return b.score - a.score || b.sashMeta.order - a.sashMeta.order || a.last.localeCompare(b.last);
+          case 'score-asc':
+            return a.score - b.score || a.last.localeCompare(b.last);
+          case 'rank-desc':
+            return b.sashMeta.order - a.sashMeta.order || b.score - a.score;
+          case 'rank-asc':
+            return a.sashMeta.order - b.sashMeta.order || b.score - a.score;
+          case 'name-asc':
+            return a.last.localeCompare(b.last) || a.first.localeCompare(b.first);
+          case 'tenure-desc':
+            return (b.tenureMonths ?? -1) - (a.tenureMonths ?? -1);
+          case 'tenure-asc':
+            return (a.tenureMonths ?? 99999) - (b.tenureMonths ?? 99999);
+          case 'days-desc':
+            return b.daysAtRank - a.daysAtRank;
+          default:
+            return 0;
+        }
+      });
+
+      return filtered;
+    }
+
+    function getScoreBadgeStyles(statusBucket) {
+      if (statusBucket === 'READY') {
+        return {
+          pill: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+          label: 'Test Ready',
+          bar: 'bg-emerald-500'
+        };
+      }
+      if (statusBucket === 'ALMOST') {
+        return {
+          pill: 'bg-amber-100 text-amber-900 border-amber-300',
+          label: 'Almost Ready',
+          bar: 'bg-amber-500'
+        };
+      }
+      return {
+        pill: 'bg-stone-100 text-stone-700 border-stone-300',
+        label: 'In Progress',
+        bar: 'bg-red-700'
+      };
+    }
+
+    function renderStudentCards(students) {
+      const container = document.getElementById('cards-view');
+      container.innerHTML = students.map(s => {
+        const badge = getScoreBadgeStyles(s.statusBucket);
+        const attPct = s.attendanceReq > 0 ? Math.min(100, Math.round((s.totalAttendance / s.attendanceReq) * 100)) : 100;
+        const daysPct = s.daysReq > 0 ? Math.min(100, Math.round((s.daysAtRank / s.daysReq) * 100)) : 100;
+
+        const attGapText = s.classesNeeded > 0
+          ? `<span class="text-amber-700 font-semibold">Needs ${s.classesNeeded} more</span>`
+          : `<span class="text-emerald-700 font-semibold flex items-center gap-0.5"><i data-lucide="check" class="w-3 h-3"></i> Met</span>`;
+
+        const daysGapText = s.daysReq === 0
+          ? `<span class="text-emerald-700 font-semibold">No min days</span>`
+          : (s.daysNeeded > 0
+              ? `<span class="text-amber-700 font-semibold">${s.daysNeeded}d left</span>`
+              : `<span class="text-emerald-700 font-semibold flex items-center gap-0.5"><i data-lucide="check" class="w-3 h-3"></i> Met</span>`);
+
+        const clubsHTML = s.clubsList.slice(0, 3).map(c =>
+          `<span class="px-2 py-0.5 rounded-md bg-stone-100 text-stone-600 text-[11px] font-medium">${escapeHTML(c)}</span>`
+        ).join('') + (s.clubsList.length > 3 ? `<span class="px-2 py-0.5 rounded-md bg-stone-100 text-stone-500 text-[11px] font-medium">+${s.clubsList.length - 3}</span>` : '');
+
+        return `
+          <article onclick="openStudentModal('${escapeAttr(s.id)}')"
+            class="cursor-pointer bg-white rounded-2xl border border-stone-200/90 hover:border-amber-500/70 shadow-sm hover:shadow-md transition-all p-5 flex flex-col justify-between group">
+            <div>
+              <!-- Card Header: Name & Eligibility Score -->
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-bold text-stone-900 group-hover:text-red-800 transition">
+                    ${escapeHTML(s.fullName)}
+                  </h3>
+                  <div class="mt-1.5 flex items-center gap-2 flex-wrap">
+                    ${renderSashBadgeHTML(s.rank)}
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-xs font-extrabold ${badge.pill}">
+                    ${Math.round(s.score)}%
+                  </span>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide mt-1 ${s.statusBucket === 'READY' ? 'text-emerald-700' : s.statusBucket === 'ALMOST' ? 'text-amber-700' : 'text-stone-400'}">
+                    ${badge.label}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dual Progress Bars: Attendance & Time at Rank -->
+              <div class="mt-4 space-y-3 pt-3 border-t border-stone-100">
+                <!-- Attendance Progress -->
+                <div>
+                  <div class="flex items-center justify-between text-xs mb-1">
+                    <span class="text-stone-600 font-medium">Classes: <strong class="text-stone-900">${s.totalAttendance}</strong> / ${s.attendanceReq}</span>
+                    ${attGapText}
+                  </div>
+                  <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-300 ${attPct >= 100 ? 'bg-emerald-500' : 'bg-amber-500'}" style="width: ${attPct}%"></div>
+                  </div>
+                </div>
+
+                <!-- Time at Rank Progress -->
+                <div>
+                  <div class="flex items-center justify-between text-xs mb-1">
+                    <span class="text-stone-600 font-medium">Days at Rank: <strong class="text-stone-900">${s.daysAtRank}d</strong>${s.daysReq > 0 ? ` / ${s.daysReq}d` : ''}</span>
+                    ${daysGapText}
+                  </div>
+                  <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-300 ${daysPct >= 100 ? 'bg-emerald-500' : 'bg-stone-600'}" style="width: ${daysPct}%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card Footer: Tenure & Clubs -->
+            <div class="mt-4 pt-3 border-t border-stone-100 flex flex-col gap-2">
+              <div class="flex items-center justify-between text-[11px] text-stone-500">
+                <span class="flex items-center gap-1">
+                  <i data-lucide="calendar" class="w-3 h-3 text-stone-400"></i>
+                  Training: <strong class="text-stone-700">${escapeHTML(s.tenureFormatted)}</strong>${s.joinedOn ? ` <span class="text-stone-400">· since ${escapeHTML(s.joinedOn)}</span>` : ''}
+                </span>
+                <span>Last Tested: ${escapeHTML(s.lastGradingDate || 'N/A')}</span>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                ${clubsHTML}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderStudentTable(students) {
+      const tbody = document.getElementById('table-body');
+      tbody.innerHTML = students.map(s => {
+        const badge = getScoreBadgeStyles(s.statusBucket);
+        return `
+          <tr onclick="openStudentModal('${escapeAttr(s.id)}')" class="hover:bg-amber-50/50 cursor-pointer transition">
+            <td class="py-3 px-4 font-bold text-stone-900 whitespace-nowrap">${escapeHTML(s.fullName)}</td>
+            <td class="py-3 px-4 whitespace-nowrap">${renderSashBadgeHTML(s.rank)}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold ${badge.pill}">
+                ${Math.round(s.score)}%
+              </span>
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap text-xs">
+              <span class="font-bold text-stone-900">${s.totalAttendance}</span> / ${s.attendanceReq}
+              ${s.classesNeeded > 0 ? `<span class="ml-1 text-amber-700 font-semibold">(-${s.classesNeeded})</span>` : `<span class="ml-1 text-emerald-600 font-bold">✓</span>`}
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap text-xs">
+              <span class="font-bold text-stone-900">${s.daysAtRank}d</span>${s.daysReq > 0 ? ` / ${s.daysReq}d` : ''}
+              ${s.daysNeeded > 0 ? `<span class="ml-1 text-amber-700 font-semibold">(-${s.daysNeeded}d)</span>` : `<span class="ml-1 text-emerald-600 font-bold">✓</span>`}
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap text-xs font-medium text-stone-700">
+              ${escapeHTML(s.tenureFormatted)}
+              ${s.joinedOn ? `<span class="block text-[10px] text-stone-400">Since ${escapeHTML(s.joinedOn)}</span>` : ''}
+            </td>
+            <td class="py-3 px-4 text-xs text-stone-600 max-w-xs truncate" title="${escapeAttr(s.clubsList.join(', '))}">
+              ${escapeHTML(s.clubsList.join(', '))}
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <button class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-700">
+                Inspect
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderRankChart();
+
+      const filtered = getFilteredAndSortedStudents();
+      document.getElementById('visible-count').textContent = filtered.length;
+      document.getElementById('total-count-label').textContent = state.students.length;
+      document.getElementById('export-count').textContent = filtered.length;
+
+      // Active filter pills & reset button
+      const hasActiveFilters = state.search !== '' || state.status !== 'ALL' || state.rank !== 'ALL' || state.club !== 'ALL';
+      const resetFiltersBtn = document.getElementById('reset-filters-btn');
+      if (hasActiveFilters) resetFiltersBtn.classList.remove('hidden');
+      else resetFiltersBtn.classList.add('hidden');
+
+      const tagsEl = document.getElementById('active-filter-tags');
+      const tags = [];
+      if (state.status !== 'ALL') tags.push(`Status: ${state.status}`);
+      if (state.rank !== 'ALL') tags.push(`Rank: ${state.rank}`);
+      if (state.club !== 'ALL') tags.push(`Club: ${state.club}`);
+      if (state.search) tags.push(`"${state.search}"`);
+      tagsEl.innerHTML = tags.map(t => `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-semibold">${escapeHTML(t)}</span>`).join('');
+
+      const emptyState = document.getElementById('empty-state');
+      const cardsView = document.getElementById('cards-view');
+      const tableView = document.getElementById('table-view');
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        cardsView.classList.add('hidden');
+        tableView.classList.add('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+        if (state.viewMode === 'cards') {
+          cardsView.classList.remove('hidden');
+          tableView.classList.add('hidden');
+          renderStudentCards(filtered);
+        } else {
+          cardsView.classList.add('hidden');
+          tableView.classList.remove('hidden');
+          renderStudentTable(filtered);
+        }
+      }
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 5. FILTER, SORT & VIEW INTERACTION HANDLERS
+    // =========================================================================
+    function quickFilterStatus(status) {
+      state.status = status;
+      document.getElementById('status-filter').value = status;
+      renderAll();
+    }
+
+    function selectRankFilter(rank) {
+      state.rank = (state.rank === rank && rank !== 'ALL') ? 'ALL' : rank;
+      document.getElementById('rank-filter').value = state.rank;
+      renderAll();
+    }
+
+    function selectClubFilter(club) {
+      state.club = (state.club === club && club !== 'ALL') ? 'ALL' : club;
+      populateFilterDropdowns();
+      renderAll();
+    }
+
+    function clearSearch() {
+      state.search = '';
+      document.getElementById('search-input').value = '';
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      renderAll();
+    }
+
+    function resetAllFilters() {
+      state.search = '';
+      state.status = 'ALL';
+      state.rank = 'ALL';
+      state.club = 'ALL';
+      document.getElementById('search-input').value = '';
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      document.getElementById('status-filter').value = 'ALL';
+      document.getElementById('rank-filter').value = 'ALL';
+      populateFilterDropdowns();
+      renderAll();
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      const cardBtn = document.getElementById('view-cards-btn');
+      const tableBtn = document.getElementById('view-table-btn');
+      if (mode === 'cards') {
+        cardBtn.className = 'flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white text-stone-900 shadow-sm transition';
+        tableBtn.className = 'flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
+      } else {
+        tableBtn.className = 'flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white text-stone-900 shadow-sm transition';
+        cardBtn.className = 'flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
+      }
+      renderAll();
+    }
+
+    function toggleTableSort(col) {
+      const map = {
+        name: 'name-asc',
+        rank: state.sortBy === 'rank-desc' ? 'rank-asc' : 'rank-desc',
+        score: state.sortBy === 'score-desc' ? 'score-asc' : 'score-desc',
+        attendance: 'score-desc',
+        days: 'days-desc',
+        tenure: state.sortBy === 'tenure-desc' ? 'tenure-asc' : 'tenure-desc'
+      };
+      state.sortBy = map[col] || 'score-desc';
+      document.getElementById('sort-select').value = state.sortBy;
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6. STUDENT SLIDE-OVER MODAL & TESTING SLIP COPY
+    // =========================================================================
+    function openStudentModal(studentId) {
+      const s = state.students.find(item => item.id === studentId);
+      if (!s) return;
+      state.selectedStudentId = studentId;
+
+      const badge = getScoreBadgeStyles(s.statusBucket);
+      const statusBadgeEl = document.getElementById('modal-status-badge');
+      statusBadgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-bold border ${badge.pill}`;
+      statusBadgeEl.textContent = `${badge.label} (${Math.round(s.score)}%)`;
+
+      document.getElementById('modal-age-badge').textContent = s.age !== null ? `Age ${s.age} (DOB: ${s.dob})` : '';
+      document.getElementById('modal-student-name').textContent = s.fullName;
+      document.getElementById('modal-sash-pill').innerHTML = renderSashBadgeHTML(s.rank, 'lg');
+
+      const attPct = s.attendanceReq > 0 ? Math.min(100, Math.round((s.totalAttendance / s.attendanceReq) * 100)) : 100;
+      const daysPct = s.daysReq > 0 ? Math.min(100, Math.round((s.daysAtRank / s.daysReq) * 100)) : 100;
+
+      document.getElementById('modal-body').innerHTML = `
+        <!-- Readiness Breakdown Box -->
+        <div class="bg-stone-50 rounded-2xl p-4 border border-stone-200 space-y-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500">Testing Requirements Breakdown</h3>
+
+          <!-- Attendance Requirement -->
+          <div>
+            <div class="flex items-center justify-between text-sm mb-1">
+              <span class="font-semibold text-stone-800">Mat Attendance at Current Sash</span>
+              <span class="font-bold text-stone-900">${s.totalAttendance} / ${s.attendanceReq} classes</span>
+            </div>
+            <div class="w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
+              <div class="h-full rounded-full ${attPct >= 100 ? 'bg-emerald-500' : 'bg-amber-500'}" style="width: ${attPct}%"></div>
+            </div>
+            <p class="text-xs mt-1 ${s.classesNeeded === 0 ? 'text-emerald-700 font-semibold' : 'text-amber-800 font-medium'}">
+              ${s.classesNeeded === 0 ? '✓ Attendance requirement satisfied!' : `• Needs ${s.classesNeeded} more class${s.classesNeeded === 1 ? '' : 'es'} to satisfy mat requirement.`}
+            </p>
+          </div>
+
+          <!-- Time at Rank Requirement -->
+          <div>
+            <div class="flex items-center justify-between text-sm mb-1">
+              <span class="font-semibold text-stone-800">Time in Grade (Days at Rank)</span>
+              <span class="font-bold text-stone-900">${s.daysAtRank} ${s.daysReq > 0 ? `/ ${s.daysReq} days` : 'days'}</span>
+            </div>
+            <div class="w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
+              <div class="h-full rounded-full ${daysPct >= 100 ? 'bg-emerald-500' : 'bg-stone-700'}" style="width: ${daysPct}%"></div>
+            </div>
+            <p class="text-xs mt-1 ${s.daysNeeded === 0 ? 'text-emerald-700 font-semibold' : 'text-amber-800 font-medium'}">
+              ${s.daysReq === 0 ? '✓ Basic Training requires classes only.' : (s.daysNeeded === 0 ? '✓ Minimum time-in-grade satisfied!' : `• ${s.daysNeeded} day${s.daysNeeded === 1 ? '' : 's'} remaining before eligible test date.`)}
+            </p>
+          </div>
+        </div>
+
+        <!-- Training History Grid -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-xl border border-stone-200 bg-white">
+            <span class="text-[11px] font-semibold uppercase text-stone-400">Joined Tulsa Kung Fu</span>
+            <p class="text-sm font-bold text-stone-900 mt-0.5">${escapeHTML(s.joinedOn || 'Not Recorded')}</p>
+            <p class="text-xs text-amber-700 font-semibold mt-0.5">${escapeHTML(s.tenureFormatted)} total training</p>
+          </div>
+          <div class="p-3.5 rounded-xl border border-stone-200 bg-white">
+            <span class="text-[11px] font-semibold uppercase text-stone-400">Last Grading Date</span>
+            <p class="text-sm font-bold text-stone-900 mt-0.5">${escapeHTML(s.lastGradingDate || 'N/A')}</p>
+            <p class="text-xs text-stone-500 mt-0.5">${s.daysAtRank} days in current rank</p>
+          </div>
+        </div>
+
+        <!-- Enrolled Teams & Programs -->
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">Enrolled Programs &amp; Teams</h3>
+          <div class="flex flex-wrap gap-2">
+            ${s.clubsList.length > 0
+              ? s.clubsList.map(c => `<span class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-semibold">${escapeHTML(c)}</span>`).join('')
+              : '<span class="text-xs text-stone-400">No specific club tags recorded</span>'}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('student-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeStudentModal() {
+      document.getElementById('student-modal').classList.add('hidden');
+      state.selectedStudentId = null;
+    }
+
+    function copyTestingSlip() {
+      const s = state.students.find(item => item.id === state.selectedStudentId);
+      if (!s) return;
+
+      const slipText = [
+        `TULSA KUNG FU — STUDENT TESTING READINESS SLIP`,
+        `Student: ${s.fullName}`,
+        `Current Rank: ${s.rank}`,
+        `Readiness Score: ${Math.round(s.score)}% (${s.statusBucket === 'READY' ? 'TEST READY' : s.statusBucket === 'ALMOST' ? 'ALMOST READY' : 'IN PROGRESS'})`,
+        `Classes at Rank: ${s.totalAttendance} / ${s.attendanceReq}${s.classesNeeded > 0 ? ` (Needs ${s.classesNeeded} more)` : ' (Complete)'}`,
+        `Days at Rank: ${s.daysAtRank}${s.daysReq > 0 ? ` / ${s.daysReq}` : ''}${s.daysNeeded > 0 ? ` (${s.daysNeeded} days remaining)` : ' (Complete)'}`,
+        `Total Tenure: ${s.tenureFormatted} (Joined: ${s.joinedOn || 'N/A'})`,
+        `Last Grading: ${s.lastGradingDate || 'N/A'}`,
+        `Programs: ${s.clubsList.join(', ')}`
+      ].join('\n');
+
+      const textarea = document.createElement('textarea');
+      textarea.value = slipText;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied testing slip for ${s.fullName}`, 'success');
+      } catch (err) {
+        showToast('Unable to copy slip to clipboard', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================================
+    // 7. CSV IMPORT (PAPAPARSE) & FILTERED ROSTER EXPORT
+    // =========================================================================
+    function handleCSVFile(file) {
+      if (!file) return;
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: function(results) {
+          if (!results.data || results.data.length === 0) {
+            showToast('The uploaded CSV file appears to be empty.', 'error');
+            return;
+          }
+          // Validate expected columns loosely
+          const sample = results.data[0];
+          if (!('First' in sample) && !('Rank' in sample)) {
+            showToast('CSV missing expected columns (First, Last, Rank, Elegibility Score).', 'error');
+            return;
+          }
+
+          const cleanFileName = file.name.replace(/\.csv$/i, '').replace(/[-_]+/g, ' ').trim();
+          loadStudentsDataset(results.data, cleanFileName, new Date(), true);
+          saveDataset(results.data, cleanFileName);
+          showToast(`Loaded ${state.students.length} students from "${file.name}"`, 'success');
+        },
+        error: function(err) {
+          showToast(`Error parsing CSV: ${err.message}`, 'error');
+        }
+      });
+    }
+
+    // The roster is kept ONLY in this browser on this device (never uploaded anywhere).
+    const STORE_KEY = 'tkf_readiness_dataset_v1';
+    function saveDataset(rows, label) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify({ rows, label, savedAt: new Date().toISOString() })); }
+      catch (e) { showToast('Could not save the roster on this device (storage is full or blocked).', 'error'); }
+    }
+    function loadSavedDataset() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { return null; }
+    }
+    function resetToDefaultData() {
+      if (!confirm('Remove the saved roster from this device? You can upload the CSV again any time.')) return;
+      try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+      loadStudentsDataset(INITIAL_STUDENTS, DEFAULT_DATASET_LABEL, DEFAULT_REFERENCE_DATE, false);
+      showToast('Saved roster removed from this device', 'success');
+    }
+
+    function exportFilteredCSV() {
+      const filtered = getFilteredAndSortedStudents();
+      if (filtered.length === 0) {
+        showToast('No students in current view to export.', 'error');
+        return;
+      }
+
+      const exportRows = filtered.map(s => ({
+        'First': s.first,
+        'Last': s.last,
+        'Rank': s.rank,
+        'Readiness Status': s.statusBucket === 'READY' ? 'Test Ready' : s.statusBucket === 'ALMOST' ? 'Almost Ready' : 'In Progress',
+        'Elegibility Score (%)': Math.round(s.score * 10) / 10,
+        'Total Attendance': s.totalAttendance,
+        'Attendance Required': s.attendanceReq,
+        'Classes Needed': s.classesNeeded,
+        'Days At Rank': s.daysAtRank,
+        'Days Required': s.daysReq || '',
+        'Days Remaining': s.daysNeeded,
+        'Joined On': s.joinedOn,
+        'Total Tenure': s.tenureFormatted,
+        'Last Grading Date': s.lastGradingDate,
+        'Clubs': s.clubsList.join('; ')
+      }));
+
+      const csvString = Papa.unparse(exportRows);
+      const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const suffix = state.status !== 'ALL' ? `-${state.status.toLowerCase()}` : '';
+      link.setAttribute('download', `tulsa-kung-fu-roster${suffix}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`Exported ${filtered.length} students to CSV`, 'success');
+    }
+
+    // =========================================================================
+    // 8. UTILITIES & EVENT LISTENERS
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bg = type === 'error' ? 'bg-red-900 border-red-700 text-white' : 'bg-stone-900 border-amber-500/50 text-amber-50';
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 ${bg}`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    // Wire up inputs & drag-and-drop on load
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        const clearBtn = document.getElementById('clear-search-btn');
+        if (state.search) clearBtn.classList.remove('hidden');
+        else clearBtn.classList.add('hidden');
+        renderAll();
+      });
+
+      document.getElementById('status-filter').addEventListener('change', (e) => {
+        state.status = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('rank-filter').addEventListener('change', (e) => {
+        state.rank = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('sort-select').addEventListener('change', (e) => {
+        state.sortBy = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('csv-file-input').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleCSVFile(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      // Full-window drag-and-drop CSV support
+      let dragCounter = 0;
+      const overlay = document.getElementById('drag-overlay');
+
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCounter++;
+        overlay.classList.remove('hidden');
+      });
+
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          overlay.classList.add('hidden');
+        }
+      });
+
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+      });
+
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        overlay.classList.add('hidden');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleCSVFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Close modal on Escape key
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeStudentModal();
+      });
+
+      // Start with the roster saved on this device (if any); otherwise start empty
+      const saved = loadSavedDataset();
+      if (saved && saved.rows && saved.rows.length) loadStudentsDataset(saved.rows, saved.label + ' · saved on this device', new Date(), true);
+      else loadStudentsDataset(INITIAL_STUDENTS, DEFAULT_DATASET_LABEL, DEFAULT_REFERENCE_DATE, false);
+    });
+  </script>
+  <script>
+  // 1. Register Service Worker for offline floor access
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .catch(err => console.log('SW registration failed:', err));
+    });
+  }
+
+  // Install button (Android/Chrome): appears when the browser says the app can be installed
+  let deferredInstall = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; const b = document.getElementById('install-btn'); if (b) b.classList.remove('hidden'); });
+  window.addEventListener('appinstalled', () => { deferredInstall = null; const b = document.getElementById('install-btn'); if (b) b.classList.add('hidden'); });
+  function installApp() { if (!deferredInstall) return; deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; const b = document.getElementById('install-btn'); if (b) b.classList.add('hidden'); }); }
+</script>
+<button id="install-btn" onclick="installApp()" class="hidden fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-full bg-red-700 text-white text-sm font-semibold shadow-lg">Install app</button>
+</body>
+</html>
